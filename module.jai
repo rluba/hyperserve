@@ -1043,9 +1043,9 @@ handle_client_data :: (server: *Server, client: *Client, is_eof: bool) {
     should_remove := false;
 
     if is_eof {
-        if server.verbose log("Client % closed the connection.", client.name);
+        // The client won’t send anything else, but the rest of its request might still be unread.
+        // So we only remove the client once recv() reports the end of the stream.
         client.received_eof = true;
-        should_remove = true;
     }
 
     {
@@ -1055,11 +1055,17 @@ handle_client_data :: (server: *Server, client: *Client, is_eof: bool) {
         }
 
         buffer := ensure_contiguous_space_and_return_available_range(*client.pending_data, 128);
-        success, bytes_read := read_handle(client.socket, buffer);
+        success, bytes_read, reached_eof := read_handle(client.socket, buffer);
         if !success {
             log_error("Could not read from client %. Closing connection…", client.name);
             remove_client(server, client);
             return;
+        }
+
+        if reached_eof {
+            if server.verbose log("Client % closed the connection.", client.name);
+            client.received_eof = true;
+            should_remove = true;
         }
 
         if bytes_read {
@@ -1802,7 +1808,7 @@ parse_value :: (dest: *void, info: *Type_Info, to_parse: string) -> success: boo
 
 #scope_module
 
-read_handle :: (handle: s32, buffer: [] u8) -> success: bool, bytes_read: int {
+read_handle :: (handle: s32, buffer: [] u8) -> success: bool, bytes_read: int, eof: bool {
     flags: MSG;
     #if OS == .LINUX {
         flags |= .NOSIGNAL;
@@ -1811,13 +1817,13 @@ read_handle :: (handle: s32, buffer: [] u8) -> success: bool, bytes_read: int {
     if bytes_read < 0 {
         read_error := errno();
         if read_error == EAGAIN || read_error == EWOULDBLOCK {
-            return true, 0;
+            return true, 0, false;
         }
 
-        return false, 0;
+        return false, 0, false;
     }
 
-    return true, bytes_read;
+    return true, bytes_read, bytes_read == 0 && buffer.count > 0;
 }
 
 
