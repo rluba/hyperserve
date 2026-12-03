@@ -705,7 +705,7 @@ request_yield :: (tasks: .. *Async_Task) #expand {
     if tasks.count {
         array_add(*context.hyperserve.request.yielded_on, .. tasks);
     }
-    `return;
+    return,invoker;
 }
 
 
