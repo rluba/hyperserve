@@ -743,18 +743,18 @@ debug_print_routes :: (server: *Server) {
 }
 
 
-push_client :: (client: *Client) #expand {
+push_client :: (client: *Client, cs := #scope_caller) #expand {
     old_client     := context.hyperserve.client;
     context.hyperserve.client  = client;
 
-    `defer context.hyperserve.client = old_client;
+    defer,scope(cs) context.hyperserve.client = old_client;
 }
 
-push_request :: (request: *Request) #expand {
+push_request :: (request: *Request, cs := #scope_caller) #expand {
     old_request     := context.hyperserve.request;
     context.hyperserve.request  = request;
 
-    `defer context.hyperserve.request = old_request;
+    defer,scope(cs) context.hyperserve.request = old_request;
 }
 
 proceed_request_past_authentication :: (request: *Request) {
