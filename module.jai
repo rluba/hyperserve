@@ -1520,7 +1520,7 @@ find_route_and_parse_parameters :: (request: *Request) {
                     return;
                 }
 
-                success, name := decode_uri_component(raw_name);
+                success, name := decode_query_component(raw_name);
                 if !success {
                     respond(tprint("Malformed encoding in query parameter name: %", raw_name), .BAD_REQUEST);
                     return;
@@ -1528,7 +1528,7 @@ find_route_and_parse_parameters :: (request: *Request) {
 
                 value: string;
                 if equals_found {
-                    success, value = decode_uri_component(raw_value);
+                    success, value = decode_query_component(raw_value);
                     if !success {
                         respond(tprint("Malformed encoding in query parameter value of \"%\": %", name, raw_value), .BAD_REQUEST);
                         return;
@@ -1625,6 +1625,14 @@ find_route :: (node: *Routing_Node, path: string) -> success: bool, found: bool,
     return true, false, .{}, parameter_strings;
 }
 
+// Query strings are application/x-www-form-urlencoded (that's what HTML forms send): "+" is a space, "%2B" a "+"
+decode_query_component :: (part: string) -> bool, string {
+    with_spaces := part;
+    if find_index_from_left(part, #char "+") != -1  with_spaces = replace(part, "+", " ");
+    success, result := decode_uri_component(with_spaces);
+    return success, result;
+}
+
 decode_uri_component :: (part: string) -> bool, string {
     index := find_index_from_left(part, #char "%");
     if index == -1  return true, part;
@@ -1666,6 +1674,12 @@ decode_uri_component :: (part: string) -> bool, string {
     success, result = decode_uri_component("pseudo%2fpath");
     assert(success);
     assert(result == "pseudo/path", "Result was \"%\"", result);
+    success, result = decode_query_component("+500+");
+    assert(success);
+    assert(result == " 500 ", "Result was \"%\"", result);
+    success, result = decode_query_component("a%2Bb+c");
+    assert(success);
+    assert(result == "a+b c", "Result was \"%\"", result);
 }
 
 init_request_thread_group :: (using server: *Server, num_threads: s32) {
