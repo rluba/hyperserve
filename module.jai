@@ -980,10 +980,11 @@ add_client :: (server: *Server, client_socket: s32, client_addr: Socket_Address)
         remember_allocators(*client.header_end_offsets);
 
         client.server = server;
-        client.name = format_address(client_addr);
         client.socket = client_socket;
         client.address = client_addr;
     }
+    // Not in the request pool: that is reset after every request, but the name is used for the whole connection
+    client.name = format_address(client_addr);
 
     push_client(client);
 
@@ -1037,6 +1038,7 @@ deinit :: (client: *Client) {
     close_and_reset(*client.socket);
     release(client.request_pool);
     free(client.request_pool);
+    free(client.name);
 }
 
 handle_client_data :: (server: *Server, client: *Client, is_eof: bool) {
